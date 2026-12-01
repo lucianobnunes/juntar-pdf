@@ -49,5 +49,5 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: FIREBASE_PROJECT_ID
+          projectId: fichas-anestesia-3f3aa
           channelId: live
