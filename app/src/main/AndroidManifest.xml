@@ -8,19 +8,25 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Juntar em PDF"
-        android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
+        android:label="Juntar em PDF">
 
+        <!-- Tela principal: lista os arquivos recebidos no WhatsApp. -->
         <activity
-            android:name=".ShareActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:excludeFromRecents="true">
-
+            android:theme="@android:style/Theme.DeviceDefault.Light">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
 
+        <!-- Recebe arquivos pelo menu Compartilhar. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
