@@ -88,11 +88,10 @@ class MainActivity : Activity() {
         return saved.map { Uri.parse(it) }.filter { it in granted }.distinct()
     }
 
-    private fun askFolder(sub: String = "Media") {
-        val initial = DocumentsContract.buildDocumentUri(
-            "com.android.externalstorage.documents",
-            "primary:Android/media/com.whatsapp/WhatsApp/$sub"
-        )
+    private fun askFolder(sub: String = "Media", business: Boolean = prefs.getBoolean("business", false)) {
+        prefs.edit().putBoolean("business", business).apply()
+        val base = if (business) "Android/media/com.whatsapp.w4b/WhatsApp Business" else "Android/media/com.whatsapp/WhatsApp"
+        val initial = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$base/$sub")
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -120,11 +119,15 @@ class MainActivity : Activity() {
             addView(text(
                 "Para mostrar os exames que chegaram no WhatsApp, o app precisa ler a pasta do WhatsApp neste celular.\n\n" +
                     "Na próxima tela, toque em \"Usar esta pasta\" e depois em \"Permitir\".\n\n" +
-                    "Se a pasta não abrir sozinha, navegue até: Android › media › com.whatsapp › WhatsApp › Media.\n\n" +
+                    "Se a pasta não abrir sozinha, navegue até:\n" +
+                    "• WhatsApp: Android › media › com.whatsapp › WhatsApp › Media\n" +
+                    "• WhatsApp Business: Android › media › com.whatsapp.w4b › WhatsApp Business › Media\n\n" +
                     "Os arquivos são só lidos, nunca enviados para a internet.",
                 15f, navy
             ).apply { setPadding(0, px(16), 0, px(16)) })
-            addView(primaryButton("Permitir acesso à pasta do WhatsApp") { askFolder() })
+            addView(primaryButton("Usar o WhatsApp comum") { askFolder(business = false) })
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, px(12)))
+            addView(primaryButton("Usar o WhatsApp Business") { askFolder(business = true) })
             addView(text(footer(), 12f, muted).apply { setPadding(0, px(24), 0, 0) })
         })
     }
@@ -159,7 +162,7 @@ class MainActivity : Activity() {
                 addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
                 addView(linkButton("Escolher a pasta de novo") {
                     prefs.edit().remove("trees").remove("tree").apply()
-                    askFolder()
+                    showSetup()
                 })
             })
         }
@@ -283,7 +286,9 @@ class MainActivity : Activity() {
             children(folderId) { id, name, mime, _ ->
                 if (mime != DocumentsContract.Document.MIME_TYPE_DIR || name.startsWith(".")) return@children
                 val n = name.lowercase(Locale.ROOT)
-                val otherMedia = n.startsWith("whatsapp ") && !(n.endsWith("images") || n.endsWith("documents"))
+                // Pula pastas de vídeo, áudio, figurinhas etc. (mas entra em "WhatsApp Business").
+                val otherMedia = n.startsWith("whatsapp ") && n != "whatsapp business" &&
+                    !(n.endsWith("images") || n.endsWith("documents"))
                 if (!otherMedia) walk(id, name, depth + 1)
             }
         }
