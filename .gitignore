@@ -1,0 +1,8 @@
+.gradle/
+build/
+app/build/
+local.properties
+site/juntar-pdf.apk
+site/version.json
+.firebase/
+keystore/
