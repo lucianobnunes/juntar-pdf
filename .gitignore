@@ -2,7 +2,7 @@
 build/
 app/build/
 local.properties
-site/juntar-pdf.apk
+juntar-pdf.apk
 site/version.json
 .firebase/
 keystore/
