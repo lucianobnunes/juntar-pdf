@@ -76,22 +76,22 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (treeUri() == null) showSetup() else showList()
+        if (treeUris().isEmpty()) showSetup() else showList()
     }
 
     // ---------- Permissão da pasta do WhatsApp ----------
 
-    private fun treeUri(): Uri? {
-        val saved = prefs.getString("tree", null) ?: return null
-        val uri = Uri.parse(saved)
-        val ok = contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-        return if (ok) uri else null
+    /** Pastas liberadas pela pessoa (pode ser a pasta Media inteira, ou Images e Documents separadas). */
+    private fun treeUris(): List<Uri> {
+        val saved = (prefs.getStringSet("trees", null) ?: emptySet()) + listOfNotNull(prefs.getString("tree", null))
+        val granted = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }.toSet()
+        return saved.map { Uri.parse(it) }.filter { it in granted }.distinct()
     }
 
-    private fun askFolder() {
+    private fun askFolder(sub: String = "Media") {
         val initial = DocumentsContract.buildDocumentUri(
             "com.android.externalstorage.documents",
-            "primary:Android/media/com.whatsapp/WhatsApp/Media"
+            "primary:Android/media/com.whatsapp/WhatsApp/$sub"
         )
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             putExtra(DocumentsContract.EXTRA_INITIAL_URI, initial)
@@ -107,7 +107,8 @@ class MainActivity : Activity() {
         if (requestCode != REQ_FOLDER || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        prefs.edit().putString("tree", uri.toString()).apply()
+        val trees = (prefs.getStringSet("trees", null) ?: emptySet()) + uri.toString()
+        prefs.edit().putStringSet("trees", trees).apply()
     }
 
     private fun showSetup() {
@@ -156,7 +157,10 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 addView(linkButton("Limpar seleção") { selected.clear(); refreshUi() })
                 addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(linkButton("Trocar pasta") { askFolder() })
+                addView(linkButton("Escolher a pasta de novo") {
+                    prefs.edit().remove("trees").remove("tree").apply()
+                    askFolder()
+                })
             })
         }
         setContentView(LinearLayout(this).apply {
@@ -172,15 +176,23 @@ class MainActivity : Activity() {
     }
 
     private fun loadFiles() {
-        val tree = treeUri() ?: return
-        if (loading) return
+        val trees = treeUris()
+        if (trees.isEmpty() || loading) return
         loading = true
         io.execute {
-            val items = try { scan(tree) } catch (e: Exception) { null }
+            val found = Found()
+            val items = try {
+                trees.flatMap { tree -> try { scan(tree, found) } catch (e: Exception) { emptyList() } }
+                    .distinctBy { it.uri.toString() }
+                    .sortedByDescending { it.time }
+            } catch (e: Exception) { null }
             runOnUiThread {
                 loading = false
-                if (items == null) {
-                    statusText.text = "Não consegui ler a pasta. Toque em \"Trocar pasta\" e escolha a pasta Media do WhatsApp."
+                statusText.setOnClickListener(null)
+                statusText.setBackgroundColor(Color.TRANSPARENT)
+                statusText.setTextColor(muted)
+                if (items == null || (!found.images && !found.documents)) {
+                    statusText.text = "Não encontrei as pastas do WhatsApp aqui. Toque em \"Escolher a pasta de novo\" e escolha a pasta Media do WhatsApp."
                     return@runOnUiThread
                 }
                 rows = buildRows(items)
@@ -190,13 +202,27 @@ class MainActivity : Activity() {
                     "Nenhuma foto ou PDF recebido nos últimos $DAYS dias. Confira se o arquivo foi baixado na conversa."
                 else
                     "Recebidos nos últimos $DAYS dias. Toque num horário para marcar o grupo todo."
+                // Liberou só uma das pastas? Pede a que falta.
+                val missing = when {
+                    !found.documents -> "WhatsApp Documents" to "Faltam os PDFs e os arquivos enviados como documento. Toque aqui para liberar a pasta \"WhatsApp Documents\"."
+                    !found.images -> "WhatsApp Images" to "Faltam as fotos. Toque aqui para liberar a pasta \"WhatsApp Images\"."
+                    else -> null
+                }
+                if (missing != null) {
+                    statusText.text = missing.second
+                    statusText.setTextColor(Color.WHITE)
+                    statusText.setBackgroundColor(navy)
+                    statusText.setOnClickListener { askFolder("Media/${missing.first}") }
+                }
                 refreshUi()
             }
         }
     }
 
     /** Percorre a pasta escolhida e pega fotos/PDFs de "WhatsApp Images" e "WhatsApp Documents". */
-    private fun scan(tree: Uri): List<Item> {
+    private class Found { var images = false; var documents = false }
+
+    private fun scan(tree: Uri, found: Found): List<Item> {
         val since = System.currentTimeMillis() - DAYS * DateUtils.DAY_IN_MILLIS
         val result = mutableListOf<Item>()
         val rootId = DocumentsContract.getTreeDocumentId(tree)
@@ -232,7 +258,11 @@ class MainActivity : Activity() {
         fun walk(folderId: String, folderName: String, depth: Int) {
             val lower = folderName.lowercase(Locale.ROOT)
             val isTarget = lower.startsWith("whatsapp") && (lower.endsWith("images") || lower.endsWith("documents"))
-            if (isTarget) { collect(folderId); return } // subpastas (Sent, Private) ficam de fora
+            if (isTarget) { // subpastas (Sent, Private) ficam de fora
+                if (lower.endsWith("images")) found.images = true else found.documents = true
+                collect(folderId)
+                return
+            }
             if (depth >= 4) return
             children(folderId) { id, name, mime, _ ->
                 if (mime != DocumentsContract.Document.MIME_TYPE_DIR || name.startsWith(".")) return@children
@@ -243,7 +273,7 @@ class MainActivity : Activity() {
         }
 
         walk(rootId, rootId.substringAfterLast('/'), 0)
-        return result.sortedByDescending { it.time }
+        return result
     }
 
     /** Agrupa arquivos que chegaram em sequência (até 5 min de intervalo entre um e outro). */
@@ -455,7 +485,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_FOLDER = 10
-        private const val DAYS = 7
+        private const val DAYS = 30
         private const val GROUP_GAP_MS = 5 * 60 * 1000L
     }
 }
