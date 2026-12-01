@@ -202,6 +202,12 @@ class MainActivity : Activity() {
                     "Nenhuma foto ou PDF recebido nos últimos $DAYS dias. Confira se o arquivo foi baixado na conversa."
                 else
                     "Recebidos nos últimos $DAYS dias. Toque num horário para marcar o grupo todo."
+                val pdfsRecent = items.count { it.isPdf }
+                statusText.append(
+                    "\n\nPastas: fotos " + (if (found.images) "✓" else "✗") + " · documentos " + (if (found.documents) "✓" else "✗") +
+                        " — na lista: ${items.size - pdfsRecent} foto(s), $pdfsRecent PDF(s)" +
+                        " (no total da pasta: ${found.imageTotal} foto(s), ${found.pdfTotal} PDF(s))"
+                )
                 // Liberou só uma das pastas? Pede a que falta.
                 val missing = when {
                     !found.documents -> "WhatsApp Documents" to "Faltam os PDFs e os arquivos enviados como documento. Toque aqui para liberar a pasta \"WhatsApp Documents\"."
@@ -220,7 +226,10 @@ class MainActivity : Activity() {
     }
 
     /** Percorre a pasta escolhida e pega fotos/PDFs de "WhatsApp Images" e "WhatsApp Documents". */
-    private class Found { var images = false; var documents = false }
+    private class Found {
+        var images = false; var documents = false
+        var pdfTotal = 0; var imageTotal = 0 // todos os arquivos encontrados (para diagnóstico)
+    }
 
     private fun scan(tree: Uri, found: Found): List<Item> {
         val since = System.currentTimeMillis() - DAYS * DateUtils.DAY_IN_MILLIS
@@ -244,9 +253,16 @@ class MainActivity : Activity() {
             }
         }
 
-        fun collect(folderId: String) {
+        // Entra também em subpastas (ex.: "Private", usada quando a visibilidade de mídia está desligada),
+        // menos "Sent" (arquivos que a própria pessoa enviou).
+        fun collect(folderId: String, depth: Int = 0) {
             children(folderId) { id, name, mime, modified ->
-                if (mime == DocumentsContract.Document.MIME_TYPE_DIR || name.startsWith(".")) return@children
+                if (name.startsWith(".")) return@children
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    if (depth < 2 && !name.equals("Sent", ignoreCase = true)) collect(id, depth + 1)
+                    return@children
+                }
+                if (PdfMaker.isPdf(mime, name)) found.pdfTotal++ else if (PdfMaker.isImage(mime, name)) found.imageTotal++
                 if (modified < since) return@children
                 val pdf = PdfMaker.isPdf(mime, name)
                 if (pdf || PdfMaker.isImage(mime, name)) {
