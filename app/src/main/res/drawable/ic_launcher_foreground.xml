@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Símbolo "N" da nunes app (azul-marinho + ciano). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M33.39,74.27 L33.39,47.24 A13.73,13.73 0 0 1 60.84,47.24 L60.84,60.42"
+        android:strokeColor="#0F1D41"
+        android:strokeWidth="6.63"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M47.07,47.41 L47.07,60.42 A13.77,13.77 0 0 0 74.61,60.42 L74.61,33.64"
+        android:strokeColor="#03B3D8"
+        android:strokeWidth="6.63"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -18,6 +18,7 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -106,10 +107,18 @@ class ShareActivity : Activity() {
         }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(64, 64, 64, 48)
+            setPadding(64, 48, 64, 48)
+            val logoSize = (88 * resources.displayMetrics.density).toInt()
+            addView(ImageView(this@ShareActivity).apply {
+                setImageResource(R.drawable.ic_launcher_foreground)
+                layoutParams = LinearLayout.LayoutParams(logoSize, logoSize).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+            })
             addView(TextView(this@ShareActivity).apply {
                 text = "Juntar em PDF"
                 textSize = 20f
+                gravity = Gravity.CENTER_HORIZONTAL
             })
             addView(TextView(this@ShareActivity).apply {
                 text = "No WhatsApp, selecione as fotos e PDFs, toque em Compartilhar e escolha \"Juntar em PDF\"."
@@ -119,7 +128,7 @@ class ShareActivity : Activity() {
             addView(status)
             addView(updateButton)
             addView(TextView(this@ShareActivity).apply {
-                text = "Versão ${BuildConfig.VERSION_NAME}"
+                text = "Versão ${BuildConfig.VERSION_NAME} · nunes app"
                 textSize = 12f
                 setPadding(0, 32, 0, 0)
             })
